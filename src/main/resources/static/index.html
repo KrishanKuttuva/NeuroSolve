@@ -1,0 +1,530 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NeuroSolve</title>
+
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b1020;color:#e5e7eb;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.container{max-width:900px;margin:auto;padding:45px 22px}
+header{margin-bottom:30px}
+.logo{font-size:30px;font-weight:750;letter-spacing:-1px}
+.logo span{color:#818cf8}
+.subtitle,.muted{color:#9ca3af;font-size:13px}
+.panel{background:#151c30;border:1px solid #273149;border-radius:14px;padding:24px;margin-bottom:20px}
+h2{font-size:18px;margin:0 0 17px}
+h3{font-size:15px;margin:20px 0 12px}
+textarea{width:100%;min-height:110px;resize:vertical;padding:14px;border-radius:9px;border:1px solid #374151;background:#0d1425;color:white;font:14px inherit;line-height:1.6;outline:none}
+textarea:focus,input:focus{border-color:#818cf8}
+button{border:0;border-radius:8px;padding:11px 16px;font-size:13px;font-weight:650;cursor:pointer}
+button:disabled{opacity:.5;cursor:not-allowed}
+.primary{background:#6366f1;color:white}
+.primary:hover:not(:disabled){background:#4f46e5}
+.secondary,.example{background:#273149;color:#e5e7eb}
+.button-row,.examples{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px}
+.example{font-size:12px;padding:8px 11px;color:#c7d2fe}
+.hidden{display:none!important}
+.message{font-size:13px;color:#9ca3af;line-height:1.6;margin-top:12px}
+.upload-area{border:1px dashed #53617d;border-radius:10px;padding:22px;text-align:center;margin-top:15px;background:#10182b}
+.upload-area input{display:block;margin:14px auto 0;max-width:100%;font-size:12px;color:#9ca3af}
+.preview{max-width:100%;max-height:300px;object-fit:contain;margin-top:15px;border-radius:8px}
+.variable-list{display:flex;flex-wrap:wrap;gap:9px}
+.variable{background:#252f49;border:1px solid #3b4663;border-radius:7px;padding:8px 13px;color:#c7d2fe;font-family:monospace}
+.constraint,.verification-check,.assignment,.computation-result{background:#0e1629;border:1px solid #29344c;border-radius:8px;padding:12px;margin-bottom:9px;font-size:13px}
+.constraint{font-family:monospace;overflow-wrap:anywhere}
+.status{display:inline-block;border-radius:7px;padding:7px 12px;font-size:12px;font-weight:750;margin-bottom:14px}
+.status-success{background:#123b2c;color:#6ee7b7}
+.status-error{background:#451d28;color:#fda4af}
+.status-warning{background:#44351b;color:#fcd34d}
+.assignment{display:flex;justify-content:space-between;font-family:monospace}
+.assignment strong{color:#a5b4fc}
+.conflict-item{background:#251722;border:1px solid #663044;padding:13px;border-radius:8px;margin-bottom:9px;font-family:monospace;font-size:13px}
+.conflict-number{color:#fda4af;margin-right:9px}
+.computation-value{font-size:25px;font-weight:750;color:#a5b4fc;overflow-wrap:anywhere;line-height:1.5;margin:12px 0}
+.footer{text-align:center;color:#64748b;font-size:12px;margin-top:30px}
+@media(max-width:600px){.container{padding:25px 14px}.panel{padding:18px}}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+<header>
+    <div class="logo">Neuro<span>Solve</span></div>
+    <div class="subtitle">AI-assisted computational reasoning and constraint optimization</div>
+</header>
+
+<section class="panel">
+    <h2>Describe your problem</h2>
+
+    <textarea id="problemInput" placeholder="Enter a mathematical problem in natural language..."></textarea>
+
+    <div class="button-row">
+        <button class="primary" id="interpretButton" onclick="interpretProblem()">Analyze problem</button>
+    </div>
+
+    <h3>Or upload a mathematical image</h3>
+
+    <div class="upload-area">
+        <strong>Upload an equation or mathematical question</strong>
+        <p class="muted">Choose a photograph, screenshot, or scanned page.</p>
+
+        <input type="file" id="imageInput" accept="image/*" onchange="previewImage()">
+
+        <img id="imagePreview" class="preview hidden" alt="Uploaded mathematical problem">
+
+        <div class="button-row" style="justify-content:center">
+            <button class="secondary" id="imageButton" onclick="analyzeImage()">Extract problem from image</button>
+        </div>
+        <div id="imageMessage" class="message"></div>
+    </div>
+
+    <div class="examples">
+        <button class="example" onclick="setExample(1)">Simple constraints</button>
+        <button class="example" onclick="setExample(2)">Contradictory constraints</button>
+        <button class="example" onclick="setExample(3)">Fibonacci sum</button>
+        <button class="example" onclick="setExample(4)">Factorial</button>
+        <button class="example" onclick="setExample(5)">Perfect squares</button>
+    </div>
+
+    <div id="inputMessage" class="message"></div>
+</section>
+
+<section id="interpretationPanel" class="panel hidden">
+    <h2>Interpreted problem</h2>
+    <p class="muted">Review the extracted variables and constraints before solving.</p>
+
+    <h3>Variables</h3>
+    <div id="variables" class="variable-list"></div>
+
+    <h3>Constraints</h3>
+    <div id="constraints"></div>
+
+    <div class="button-row">
+        <button class="primary" id="confirmButton" onclick="confirmAndSolve()">Confirm and solve</button>
+        <button class="secondary" onclick="editProblem()">Edit problem</button>
+    </div>
+
+    <div id="interpretationMessage" class="message"></div>
+</section>
+
+<section id="resultPanel" class="panel hidden">
+    <h2>Solver results</h2>
+    <div id="status"></div>
+    <div id="solution"></div>
+    <div id="resultMessage" class="message"></div>
+
+    <div id="verificationPanel" class="hidden">
+        <h3>Independent verification</h3>
+        <div id="verificationBadge"></div>
+        <p id="verificationSummary" class="message"></p>
+        <div id="verificationChecks"></div>
+    </div>
+
+    <div id="unsatPanel" class="hidden">
+        <h3>Unsatisfiable constraints</h3>
+        <p class="message">These constraints form a conflicting subset.</p>
+        <div id="unsatConstraints"></div>
+    </div>
+</section>
+
+<section id="computationPanel" class="panel hidden">
+    <h2>Computation result</h2>
+    <div id="computationDetails"></div>
+</section>
+
+<div class="footer">NeuroSolve · Local AI · Z3 · Mathematical computation</div>
+</div>
+
+<script>
+let currentInterpretation = null;
+
+function setExample(number) {
+    const examples = {
+        1: "Three positive integer variables x, y and z must add up to 75. x must be greater than y, and y must be greater than z.",
+        2: "An integer variable x must be greater than 10 and less than 5.",
+        3: "Calculate the sum of the first 10 numbers of the Fibonacci series.",
+        4: "Calculate the factorial of 10.",
+        5: "Calculate the sum of the first 10 perfect squares."
+    };
+
+    document.getElementById("problemInput").value = examples[number];
+    resetInterface();
+}
+
+function previewImage() {
+    const file = document.getElementById("imageInput").files[0];
+    const preview = document.getElementById("imagePreview");
+
+    if (!file) {
+        preview.classList.add("hidden");
+        return;
+    }
+
+    if (!file.type.startsWith("image/")) {
+        showMessage("imageMessage", "Please select an image file.");
+        return;
+    }
+
+    preview.src = URL.createObjectURL(file);
+    preview.classList.remove("hidden");
+    showMessage("imageMessage", "Image selected. Ready for analysis.");
+}
+
+async function analyzeImage() {
+    const file = document.getElementById("imageInput").files[0];
+
+    if (!file) {
+        showMessage("imageMessage", "Please select an image first.");
+        return;
+    }
+
+    const button = document.getElementById("imageButton");
+    button.disabled = true;
+    button.textContent = "Analyzing image...";
+
+    showMessage("imageMessage", "The local vision model is reading your image...");
+
+    try {
+        const formData = new FormData();
+        formData.append("image", file);
+
+        const response = await fetch("/api/analyze-image", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.error || "Image analysis failed.");
+        }
+
+        document.getElementById("problemInput").value = data.extractedText;
+
+        resetInterface();
+
+        showMessage(
+            "imageMessage",
+            "Problem extracted. Review the text above, correct it if necessary, and click Analyze problem."
+        );
+
+        document.getElementById("problemInput").focus();
+
+    } catch (error) {
+        showMessage("imageMessage", "Error: " + error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Extract problem from image";
+    }
+}
+
+async function interpretProblem() {
+    const problem = document.getElementById("problemInput").value.trim();
+
+    if (!problem) {
+        showMessage("inputMessage", "Please enter a problem.");
+        return;
+    }
+
+    resetInterface();
+
+    const button = document.getElementById("interpretButton");
+    button.disabled = true;
+    button.textContent = "Analyzing...";
+
+    showMessage("inputMessage", "Analyzing your problem...");
+
+    try {
+        const response = await fetch("/api/interpret", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({problem})
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || data.error || "Interpretation failed.");
+        }
+
+        if (data.type === "COMPUTATION") {
+            displayComputation(data);
+            return;
+        }
+
+        const interpretation = data.interpretation || data;
+
+        if (!Array.isArray(interpretation.variables) ||
+            !Array.isArray(interpretation.constraints)) {
+            throw new Error("The AI returned an invalid interpretation.");
+        }
+
+        currentInterpretation = interpretation;
+        displayInterpretation(interpretation);
+
+    } catch (error) {
+        showMessage("inputMessage", "Error: " + error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Analyze problem";
+    }
+}
+
+function displayInterpretation(interpretation) {
+    const variables = document.getElementById("variables");
+    const constraints = document.getElementById("constraints");
+
+    variables.innerHTML = "";
+    constraints.innerHTML = "";
+
+    interpretation.variables.forEach(variable => {
+        const element = document.createElement("div");
+        element.className = "variable";
+        element.textContent = variable;
+        variables.appendChild(element);
+    });
+
+    interpretation.constraints.forEach((constraint, index) => {
+        const element = document.createElement("div");
+        element.className = "constraint";
+        element.textContent = (index + 1) + ". " + formatConstraint(constraint);
+        constraints.appendChild(element);
+    });
+
+    document.getElementById("interpretationPanel").classList.remove("hidden");
+    showMessage("interpretationMessage", "Review the extracted model before confirming.");
+}
+
+function formatConstraint(constraint) {
+    const terms = Object.entries(constraint.coefficients || {}).map(
+        ([variable, coefficient]) => coefficient + "*" + variable
+    );
+
+    return terms.join(" + ") + " " + constraint.operator + " " + constraint.rightHandSide;
+}
+
+async function confirmAndSolve() {
+    if (!currentInterpretation) return;
+
+    const button = document.getElementById("confirmButton");
+    button.disabled = true;
+    button.textContent = "Solving...";
+
+    document.getElementById("resultPanel").classList.remove("hidden");
+    document.getElementById("verificationPanel").classList.add("hidden");
+    document.getElementById("unsatPanel").classList.add("hidden");
+
+    showMessage("resultMessage", "Solving your problem...");
+
+    try {
+        const response = await fetch("/api/solve/confirmed", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify(currentInterpretation)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || data.error || "Solver request failed.");
+        }
+
+        displaySolution(data.solution, data.verification, data.unsatCore);
+
+    } catch (error) {
+        showMessage("resultMessage", "Error: " + error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = "Confirm and solve";
+    }
+}
+
+function displaySolution(solution, verification, unsatCore) {
+    const status = document.getElementById("status");
+    const output = document.getElementById("solution");
+
+    status.innerHTML = "";
+    output.innerHTML = "";
+
+    if (!solution) {
+        showMessage("resultMessage", "No solver result was returned.");
+        return;
+    }
+
+    const badge = document.createElement("div");
+    badge.className = "status";
+
+    if (solution.status === "SATISFIABLE") {
+        badge.classList.add("status-success");
+        badge.textContent = "SATISFIABLE";
+        status.appendChild(badge);
+
+        Object.entries(solution.assignments || {}).forEach(([variable, value]) => {
+            const element = document.createElement("div");
+            element.className = "assignment";
+
+            const name = document.createElement("span");
+            name.textContent = variable;
+
+            const result = document.createElement("strong");
+            result.textContent = value;
+
+            element.append(name, result);
+            output.appendChild(element);
+        });
+
+        if (verification) displayVerification(verification);
+
+        document.getElementById("unsatPanel").classList.add("hidden");
+        showMessage("resultMessage", "A satisfying assignment was found.");
+
+    } else if (solution.status === "UNSATISFIABLE") {
+        badge.classList.add("status-error");
+        badge.textContent = "UNSATISFIABLE";
+        status.appendChild(badge);
+
+        document.getElementById("verificationPanel").classList.add("hidden");
+        displayUnsatCore(unsatCore);
+
+        showMessage("resultMessage", "No assignment satisfies all supplied constraints.");
+
+    } else if (solution.status === "VERIFICATION_FAILED") {
+        badge.classList.add("status-error");
+        badge.textContent = "VERIFICATION FAILED";
+        status.appendChild(badge);
+
+        if (verification) displayVerification(verification);
+
+        showMessage("resultMessage", "Independent verification failed.");
+
+    } else {
+        badge.classList.add("status-warning");
+        badge.textContent = solution.status || "UNKNOWN";
+        status.appendChild(badge);
+        showMessage("resultMessage", solution.reason || "The solver could not determine a result.");
+    }
+}
+
+function displayVerification(verification) {
+    const panel = document.getElementById("verificationPanel");
+    const badge = document.getElementById("verificationBadge");
+    const summary = document.getElementById("verificationSummary");
+    const checks = document.getElementById("verificationChecks");
+
+    panel.classList.remove("hidden");
+    checks.innerHTML = "";
+
+    badge.innerHTML = verification.verified
+        ? '<span class="status status-success">VERIFIED</span>'
+        : '<span class="status status-error">VERIFICATION FAILED</span>';
+
+    summary.textContent = verification.verified
+        ? "The independent verification engine confirmed the assignment against the supplied constraints."
+        : "One or more constraints failed independent verification.";
+
+    (verification.checks || []).forEach((check, index) => {
+        const element = document.createElement("div");
+        element.className = "verification-check";
+
+        const passed = check.passed === true;
+        element.style.color = passed ? "#6ee7b7" : "#fda4af";
+
+        element.textContent =
+            (passed ? "PASS" : "FAIL") + " — Constraint " + (index + 1) +
+            ": " + JSON.stringify(check);
+
+        checks.appendChild(element);
+    });
+}
+
+function displayUnsatCore(unsatCore) {
+    const panel = document.getElementById("unsatPanel");
+    const container = document.getElementById("unsatConstraints");
+
+    container.innerHTML = "";
+
+    if (!Array.isArray(unsatCore) || unsatCore.length === 0) {
+        panel.classList.add("hidden");
+        return;
+    }
+
+    panel.classList.remove("hidden");
+
+    unsatCore.forEach((item, index) => {
+        const element = document.createElement("div");
+        element.className = "conflict-item";
+        element.textContent = "#" + (index + 1) + "  " + (item.expression || JSON.stringify(item));
+        container.appendChild(element);
+    });
+}
+
+function displayComputation(data) {
+    document.getElementById("interpretationPanel").classList.add("hidden");
+    document.getElementById("resultPanel").classList.add("hidden");
+
+    const panel = document.getElementById("computationPanel");
+    const container = document.getElementById("computationDetails");
+    const result = data.result;
+
+    if (!result) throw new Error("The computation response has no result.");
+
+    container.innerHTML = "";
+
+    const problem = document.createElement("p");
+    problem.className = "message";
+    problem.textContent = "Problem: " + (data.originalProblem || "");
+
+    const box = document.createElement("div");
+    box.className = "computation-result";
+
+    const operation = document.createElement("p");
+    operation.className = "muted";
+    operation.textContent = "Operation: " + result.operation;
+
+    const input = document.createElement("p");
+    input.className = "muted";
+    input.textContent = "Input: " + result.input;
+
+    const value = document.createElement("div");
+    value.className = "computation-value";
+    value.textContent = Array.isArray(result.result)
+        ? result.result.join(", ")
+        : String(result.result);
+
+    const description = document.createElement("p");
+    description.className = "muted";
+    description.textContent = result.description || "";
+
+    box.append(operation, input, value, description);
+    container.append(problem, box);
+
+    panel.classList.remove("hidden");
+}
+
+function editProblem() {
+    document.getElementById("interpretationPanel").classList.add("hidden");
+    document.getElementById("problemInput").focus();
+}
+
+function resetInterface() {
+    currentInterpretation = null;
+
+    ["interpretationPanel", "resultPanel", "computationPanel"].forEach(id => {
+        document.getElementById(id).classList.add("hidden");
+    });
+
+    ["inputMessage", "interpretationMessage", "resultMessage"].forEach(id => {
+        document.getElementById(id).textContent = "";
+    });
+}
+
+function showMessage(id, message) {
+    document.getElementById(id).textContent = message;
+}
+</script>
+</body>
+</html>
